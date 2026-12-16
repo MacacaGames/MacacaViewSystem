@@ -1,3 +1,8 @@
+#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,7 +47,7 @@ namespace MacacaGames.ViewSystem.Diagnostics
     [Serializable]
     public class ViewSystemPoolEntry
     {
-        public int poolKey;
+        public ObjectId poolKey;
         public string sourceName;
         public string prefabPath;
         public string prefabGuid;
@@ -197,14 +202,14 @@ namespace MacacaGames.ViewSystem.Diagnostics
             var requestedPoolHandlerField = typeof(ViewElement).GetField(
                 "RequestedPoolRecoveryHandler",
                 BindingFlags.Instance | BindingFlags.NonPublic);
-            var pools = poolField?.GetValue(runtimePool) as Dictionary<int, Queue<ViewElement>>;
+            var pools = poolField?.GetValue(runtimePool) as Dictionary<ObjectId, Queue<ViewElement>>;
             var recoveryQueue = recoveryField?.GetValue(runtimePool) as Queue<ViewElement>;
             if (pools == null) return;
 
             var pendingRecovery = recoveryQueue != null
                 ? recoveryQueue.Where(x => x != null).ToList()
                 : new List<ViewElement>();
-            var pendingSet = new HashSet<int>(pendingRecovery.Select(x => x.GetInstanceID()));
+            var pendingSet = new HashSet<ObjectId>(pendingRecovery.Select(x => ViewSystemUtilitys.GetObjectId(x)));
             report.pendingRecoveryCount = pendingRecovery.Count;
 
             var runtimeViewElements = Resources.FindObjectsOfTypeAll<ViewElement>()
@@ -214,10 +219,10 @@ namespace MacacaGames.ViewSystem.Diagnostics
             foreach (var pair in pools)
             {
                 var queued = pair.Value.Where(x => x != null).ToList();
-                var queuedSet = new HashSet<int>(queued.Select(x => x.GetInstanceID()));
+                var queuedSet = new HashSet<ObjectId>(queued.Select(x => ViewSystemUtilitys.GetObjectId(x)));
                 var allForKey = runtimeViewElements.Where(x => x.PoolKey == pair.Key).ToList();
                 var activeInstances = allForKey
-                    .Where(x => !queuedSet.Contains(x.GetInstanceID()) && !pendingSet.Contains(x.GetInstanceID()))
+                    .Where(x => !queuedSet.Contains(ViewSystemUtilitys.GetObjectId(x)) && !pendingSet.Contains(ViewSystemUtilitys.GetObjectId(x)))
                     .ToList();
                 var active = activeInstances.Count;
                 var pendingInstances = pendingRecovery.Where(x => x.PoolKey == pair.Key).ToList();
@@ -258,7 +263,7 @@ namespace MacacaGames.ViewSystem.Diagnostics
                     }
 
                     requestedPoolHandlerInstances++;
-                    if (queuedSet.Contains(instance.GetInstanceID()))
+                    if (queuedSet.Contains(ViewSystemUtilitys.GetObjectId(instance)))
                     {
                         queuedRequestedPoolHandlerInstances++;
                     }
@@ -347,7 +352,7 @@ namespace MacacaGames.ViewSystem.Diagnostics
         }
 
         private static void ResolvePoolSourceIdentity(
-            int poolKey,
+            ObjectId poolKey,
             IEnumerable<ViewElement> runtimeInstances,
             out string prefabPath,
             out string prefabGuid)
@@ -355,7 +360,11 @@ namespace MacacaGames.ViewSystem.Diagnostics
             prefabPath = string.Empty;
             prefabGuid = string.Empty;
 
+#if UNITY_6000_7_OR_NEWER
             UnityEngine.Object source = EditorUtility.EntityIdToObject(poolKey);
+#else
+            UnityEngine.Object source = EditorUtility.InstanceIDToObject(poolKey);
+#endif
             if (source is GameObject sourceGameObject)
             {
                 source = sourceGameObject.GetComponent<ViewElement>();
@@ -399,7 +408,7 @@ namespace MacacaGames.ViewSystem.Diagnostics
                 int valid = 0;
                 int completed = 0;
                 int succeeded = 0;
-                var loadedPrefabIds = new HashSet<int>();
+                var loadedPrefabIds = new HashSet<ObjectId>();
 
                 foreach (var assetReference in group)
                 {
@@ -411,7 +420,7 @@ namespace MacacaGames.ViewSystem.Diagnostics
                     if (handle.Status != AsyncOperationStatus.Succeeded) continue;
                     succeeded++;
                     if (handle.Result != null)
-                        loadedPrefabIds.Add(handle.Result.GetInstanceID());
+                        loadedPrefabIds.Add(ViewSystemUtilitys.GetObjectId(handle.Result));
                 }
 
                 report.pagePrefabHandles.Add(new ViewSystemHandleEntry

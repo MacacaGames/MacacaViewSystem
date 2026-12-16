@@ -1,4 +1,9 @@
-﻿using System;
+﻿#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -14,18 +19,18 @@ namespace MacacaGames.ViewSystem
 
     public class ViewElementRequestedPool : IDisposable
     {
-        static readonly Dictionary<int, ViewElementRequestedPool> requestPoolCache =
-            new Dictionary<int, ViewElementRequestedPool>();
+        static readonly Dictionary<ObjectId, ViewElementRequestedPool> requestPoolCache =
+            new Dictionary<ObjectId, ViewElementRequestedPool>();
 
         /// <summary>
         /// Get the ownerless, globally cached pool.
         /// </summary>
         public static ViewElementRequestedPool GetPool(ViewElement template)
         {
-            if (!requestPoolCache.TryGetValue(template.GetInstanceID(), out ViewElementRequestedPool result))
+            if (!requestPoolCache.TryGetValue(ViewSystemUtilitys.GetObjectId(template), out ViewElementRequestedPool result))
             {
                 result = new ViewElementRequestedPool(template);
-                requestPoolCache.Add(template.GetInstanceID(), result);
+                requestPoolCache.Add(ViewSystemUtilitys.GetObjectId(template), result);
             }
 
             return result;

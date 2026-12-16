@@ -1,4 +1,9 @@
-﻿using System.Collections;
+﻿#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
@@ -50,7 +55,7 @@ namespace MacacaGames.ViewSystem
 
         }
 
-        public string TryGetPoolNameByInstanceId(int id)
+        public string TryGetPoolNameByInstanceId(ObjectId id)
         {
             string name = "";
             runtimePool.veNameDicts.TryGetValue(id, out name);

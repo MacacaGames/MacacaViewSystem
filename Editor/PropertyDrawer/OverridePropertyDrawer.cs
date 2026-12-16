@@ -1,4 +1,7 @@
-﻿using System.Collections;
+﻿#if UNITY_6000_7_OR_NEWER
+using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<int>;
+#endif
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;

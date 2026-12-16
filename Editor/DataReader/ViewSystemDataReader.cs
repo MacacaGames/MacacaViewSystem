@@ -277,11 +277,11 @@ namespace MacacaGames.ViewSystem.VisualEditor
         }
 
         ViewSystemUtilitys.PageRootWrapper previewUIRootWrapper;
-        public void ApplySafeArea(SafePadding.PerEdgeValues edgeValues)
+        public void ApplySafeArea(SafePadding.PerEdgeValues edgeValues, bool flip = false)
         {
             if (previewUIRootWrapper != null)
             {
-                previewUIRootWrapper.safePadding.SetPaddingValue(edgeValues);
+                previewUIRootWrapper.safePadding.SetPaddingValue(edgeValues, flip);
             }
         }
 
@@ -345,7 +345,8 @@ namespace MacacaGames.ViewSystem.VisualEditor
             string viewPageName = ViewSystemUtilitys.GetPageRootName(viewPage);
             previewUIRootWrapper = ViewSystemUtilitys.CreatePageTransform(viewPageName, targetTransform, viewPage.canvasSortOrder, data.globalSetting.UIPageTransformLayerName);
 
-            ApplySafeArea(viewPage.useGlobalSafePadding ? data.globalSetting.edgeValues : viewPage.edgeValues);
+            ApplySafeArea(viewPage.useGlobalSafePadding ? data.globalSetting.edgeValues : viewPage.edgeValues,
+                viewPage.useGlobalSafePadding ? data.globalSetting.flipPadding : viewPage.flipPadding);
             Transform fullPageRoot = previewUIRootWrapper.rectTransform;
             //TO do apply viewPage component on fullPageRoot
 

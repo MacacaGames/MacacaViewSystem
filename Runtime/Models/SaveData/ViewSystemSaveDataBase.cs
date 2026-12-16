@@ -32,7 +32,14 @@ namespace MacacaGames.ViewSystem
         public string customPageRootPath = "";
         public GameObject UIRoot;
         public GameObject UIRootScene;
-        public SafePadding.PerEdgeValues edgeValues = new SafePadding.PerEdgeValues();
+        // Only new settings opt into every edge. Serialized page overrides remain unchanged.
+        public SafePadding.PerEdgeValues edgeValues = new SafePadding.PerEdgeValues
+        {
+            left = SafePadding.EdgeEvaluationMode.On,
+            right = SafePadding.EdgeEvaluationMode.On,
+            top = SafePadding.EdgeEvaluationMode.On,
+            bottom = SafePadding.EdgeEvaluationMode.On
+        };
         public bool flipPadding = false;
         public float MaxWaitingTime
         {
@@ -47,6 +54,9 @@ namespace MacacaGames.ViewSystem
         public bool useAddressableLoading = false;
         public string addressableGroupName = "";
         public string addressableLabelName = "ViewSystem";
+        // Empty by default so projects that manage breakpoints in code keep full control.
+        public string windowBreakPoint = "";
+        public float windowMinAspect = 1f;
         public List<string> userBreakPoints = new List<string>();
         public IEnumerable<string> breakPoints
         {

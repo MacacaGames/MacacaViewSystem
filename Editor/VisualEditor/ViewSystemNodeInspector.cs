@@ -989,7 +989,7 @@ namespace MacacaGames.ViewSystem.VisualEditor
                                         vp.flipPadding = EditorGUILayout.Toggle("Flip Padding", vp.flipPadding);
                                         if (change.changed && ViewSystemVisualEditor.Instance.EditMode)
                                         {
-                                            ViewSystemVisualEditor.ApplySafeArea(vp.edgeValues);
+                                            ViewSystemVisualEditor.ApplySafeArea(vp.edgeValues, vp.flipPadding);
                                             Undo.RecordObject(saveData, "ViewSystem_Inspector");
                                         }
                                     }

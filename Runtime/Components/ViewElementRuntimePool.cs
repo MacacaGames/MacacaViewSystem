@@ -1,4 +1,9 @@
-﻿using System.Collections;
+﻿#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -11,22 +16,22 @@ namespace MacacaGames.ViewSystem
         {
             _hierachyPool = hierachyPool;
         }
-        [SerializeField]
-        Dictionary<int, Queue<ViewElement>> veDicts = new Dictionary<int, Queue<ViewElement>>();
+        [System.NonSerialized]
+        Dictionary<ObjectId, Queue<ViewElement>> veDicts = new Dictionary<ObjectId, Queue<ViewElement>>();
 
 #if UNITY_EDITOR
-        public Dictionary<int, Queue<ViewElement>> GetDicts()
+        public Dictionary<ObjectId, Queue<ViewElement>> GetDicts()
         {
             return veDicts;
         }
-        public Dictionary<int, string> veNameDicts = new Dictionary<int, string>();
+        public Dictionary<ObjectId, string> veNameDicts = new Dictionary<ObjectId, string>();
         public Queue<ViewElement> GetRecycleQueue()
         {
             return recycleQueue;
         }
 #endif
-        [SerializeField]
-        Dictionary<int, ViewElement> uniqueVeDicts = new Dictionary<int, ViewElement>();
+        [System.NonSerialized]
+        Dictionary<ObjectId, ViewElement> uniqueVeDicts = new Dictionary<ObjectId, ViewElement>();
         Queue<ViewElement> recycleQueue = new Queue<ViewElement>();
         public void QueueViewElementToRecovery(ViewElement toRecovery)
         {
@@ -131,45 +136,46 @@ namespace MacacaGames.ViewSystem
                 ViewSystemLog.LogWarning("The ViewElement trying to Prewarm is not an unique ViewElement");
                 return null;
             }
-            var i = source.GetInstanceID();
-            if (!uniqueVeDicts.ContainsKey(source.GetInstanceID()))
+            var key = ViewSystemUtilitys.GetObjectId(source);
+            if (!uniqueVeDicts.ContainsKey(key))
             {
 
                 var temp = UnityEngine.Object.Instantiate(source, _hierachyPool.rectTransform);
                 temp.name = source.name;
-                uniqueVeDicts.Add(i, temp);
+                uniqueVeDicts.Add(key, temp);
                 temp.gameObject.SetActive(false);
                 return temp;
             }
             else
             {
                 ViewSystemLog.LogWarning("ViewElement " + source.name + " has been prewarmed");
-                return uniqueVeDicts[i];
+                return uniqueVeDicts[key];
             }
         }
         public ViewElement RequestViewElement(ViewElement source)
         {
             ViewElement result;
+            var key = ViewSystemUtilitys.GetObjectId(source);
 
             if (source.IsUnique)
             {
-                if (!uniqueVeDicts.TryGetValue(source.GetInstanceID(), out result))
+                if (!uniqueVeDicts.TryGetValue(key, out result))
                 {
                     result = UnityEngine.Object.Instantiate(source, _hierachyPool.rectTransform);
                     result.gameObject.SetActive(false);
                     result.name = source.name;
-                    uniqueVeDicts.Add(source.GetInstanceID(), result);
+                    uniqueVeDicts.Add(key, result);
                 }
             }
             else
             {
                 Queue<ViewElement> veQueue;
-                if (!veDicts.TryGetValue(source.GetInstanceID(), out veQueue))
+                if (!veDicts.TryGetValue(key, out veQueue))
                 {
                     veQueue = new Queue<ViewElement>();
-                    veDicts.Add(source.GetInstanceID(), veQueue);
+                    veDicts.Add(key, veQueue);
 #if UNITY_EDITOR
-                    veNameDicts.Add(source.GetInstanceID(), source.name);
+                    veNameDicts.Add(key, source.name);
 #endif
                 }
                 if (veQueue.Count > 0)
@@ -186,7 +192,7 @@ namespace MacacaGames.ViewSystem
                     // Debug.Log($"Request {source.name} from generate new one : { Time.frameCount}");
                 }
             }
-            result.PoolKey = source.GetInstanceID();
+            result.PoolKey = key;
             return result;
         }
     }

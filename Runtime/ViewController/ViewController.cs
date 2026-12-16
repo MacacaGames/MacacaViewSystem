@@ -1,4 +1,9 @@
-﻿using System.Collections;
+﻿#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -52,8 +57,8 @@ namespace MacacaGames.ViewSystem
         }
 
         // key: runtime unique ViewElement instance id, value: owner stack (bottom -> top).
-        readonly Dictionary<int, List<UniqueBorrowOwnerContext>> uniqueBorrowStacks =
-            new Dictionary<int, List<UniqueBorrowOwnerContext>>();
+        readonly Dictionary<ObjectId, List<UniqueBorrowOwnerContext>> uniqueBorrowStacks =
+            new Dictionary<ObjectId, List<UniqueBorrowOwnerContext>>();
 
         public override Canvas GetCanvas()
         {
@@ -164,6 +169,13 @@ namespace MacacaGames.ViewSystem
             try
             {
                 breakPointsStatus = globalSetting.breakPoints.ToDictionary(m => m, m => false);
+                if (!string.IsNullOrEmpty(globalSetting.windowBreakPoint) &&
+                    breakPointsStatus.ContainsKey(globalSetting.windowBreakPoint))
+                {
+                    windowBreakPoint = globalSetting.windowBreakPoint;
+                    windowMinAspect = globalSetting.windowMinAspect;
+                    UpdateWindowBreakPoint(SafePadding.WindowSize);
+                }
             }
             catch (Exception ex)
             {
@@ -1127,9 +1139,7 @@ namespace MacacaGames.ViewSystem
                 saveData.globalSetting.UIPageTransformLayerName);
             nextViewPageForCurrentChangePage.runtimePageRoot = pageWrapper.rectTransform;
 
-            pageWrapper.safePadding.SetPaddingValue(GetSafePaddingSetting(nextViewPageForCurrentChangePage));
-
-            // pageWrapper.safePadding.SetPaddingValue(nextViewPageForCurrentChangePage.edgeValues);
+            ApplySafePadding(pageWrapper.safePadding, nextViewPageForCurrentChangePage);
 
             // All checks passed, start page transition
             //IsPageTransition = true;
@@ -1402,7 +1412,7 @@ namespace MacacaGames.ViewSystem
 
                 var pageWrapper = ViewSystemUtilitys.CreatePageTransform(viewPageRootName, parent, orderValue,
                     saveData.globalSetting.UIPageTransformLayerName);
-                pageWrapper.safePadding.SetPaddingValue(GetSafePaddingSetting(vp));
+                ApplySafePadding(pageWrapper.safePadding, vp);
 
                 // Always reset: a customRoot assigned by a previous Show must not
                 // persist into later Shows that didn't ask for one.
@@ -1779,7 +1789,7 @@ namespace MacacaGames.ViewSystem
                 return;
             }
 
-            int instanceId = uniqueElement.GetInstanceID();
+            var instanceId = ViewSystemUtilitys.GetObjectId(uniqueElement);
             if (!uniqueBorrowStacks.TryGetValue(instanceId, out var stack))
             {
                 stack = new List<UniqueBorrowOwnerContext>();
@@ -1812,7 +1822,7 @@ namespace MacacaGames.ViewSystem
                 return false;
             }
 
-            int instanceId = uniqueElement.GetInstanceID();
+            var instanceId = ViewSystemUtilitys.GetObjectId(uniqueElement);
             if (!uniqueBorrowStacks.TryGetValue(instanceId, out var stack) || stack.Count == 0)
             {
                 return false;
@@ -1932,7 +1942,7 @@ namespace MacacaGames.ViewSystem
                 return;
             }
 
-            uniqueBorrowStacks.Remove(uniqueElement.GetInstanceID());
+            uniqueBorrowStacks.Remove(ViewSystemUtilitys.GetObjectId(uniqueElement));
         }
 
         bool TryRestoreUniqueElementToOwner(
@@ -2276,6 +2286,60 @@ namespace MacacaGames.ViewSystem
 
         Dictionary<string, bool> breakPointsStatus = new Dictionary<string, bool>();
 
+        string windowBreakPoint;
+        float windowMinAspect;
+        Vector2Int lastWindowSize;
+
+        void Update()
+        {
+            if (!IsReady || string.IsNullOrEmpty(windowBreakPoint)) return;
+            var size = SafePadding.WindowSize;
+            if (size == lastWindowSize || IsPageTransition || IsOverlayTransition) return;
+            UpdateWindowBreakPoint(size);
+        }
+
+        // Only a breakpoint explicitly assigned to the window is automatic.
+        void UpdateWindowBreakPoint(Vector2Int size)
+        {
+            if (size.x <= 0 || size.y <= 0) return;
+            lastWindowSize = size;
+            bool active = (float)size.x / size.y >= windowMinAspect;
+            if (breakPointsStatus.TryGetValue(windowBreakPoint, out bool previous) && previous == active)
+                return;
+
+            var before = new Dictionary<string, bool>(breakPointsStatus);
+            breakPointsStatus[windowBreakPoint] = active;
+            RefreshLayout(currentViewPage, currentViewPage);
+            RefreshLayout(currentViewState, currentViewPage);
+            foreach (var overlay in overlayPageStatusDict.Values)
+            {
+                RefreshLayout(overlay.viewPage, overlay.viewPage);
+                RefreshLayout(overlay.viewState, overlay.viewPage);
+            }
+
+            void RefreshLayout(View view, ViewPage owner)
+            {
+                if (view == null || owner == null) return;
+                foreach (var item in view.viewPageItems)
+                {
+                    var element = item.runtimeViewElement;
+                    if (element == null || !element.gameObject.activeInHierarchy ||
+                        element.transform.parent != item.runtimeParent) continue;
+                    var layout = item.GetCurrentViewElementTransform(breakPointsStatus);
+                    if (layout == null || layout == item.GetCurrentViewElementTransform(before)) continue;
+                    var parent = string.IsNullOrEmpty(layout.parentPath)
+                        ? owner.runtimePageRoot : transformCache.Find(layout.parentPath);
+                    if (parent == null) continue;
+                    if (parent != item.runtimeParent)
+                    {
+                        item.runtimeParent = parent;
+                        element.transform.SetParent(parent, false);
+                    }
+                    element.ApplyRectTransform(layout);
+                }
+            }
+        }
+
         public void SetBreakPoint(string breakPoint)
         {
             breakPointsStatus[breakPoint] = true;
@@ -2297,6 +2361,12 @@ namespace MacacaGames.ViewSystem
         {
             var breakPoints = breakPointsStatus.Where(m => m.Value == true).Select(m => m.Key).ToList();
             return breakPoints;
+        }
+
+        void ApplySafePadding(SafePadding padding, ViewPage page)
+        {
+            padding.SetPaddingValue(GetSafePaddingSetting(page),
+                page.useGlobalSafePadding ? saveData.globalSetting.flipPadding : page.flipPadding);
         }
 
         public SafePadding.PerEdgeValues GetSafePaddingSetting(ViewPage vp)

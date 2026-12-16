@@ -102,9 +102,9 @@ namespace MacacaGames.ViewSystem.VisualEditor
             root.Add(visulaElementFromUXML);
         }
 
-        public static void ApplySafeArea(SafePadding.PerEdgeValues edgeValues)
+        public static void ApplySafeArea(SafePadding.PerEdgeValues edgeValues, bool flip = false)
         {
-            dataReader.ApplySafeArea(edgeValues);
+            dataReader.ApplySafeArea(edgeValues, flip);
         }
 
         public void RefreshData(bool hardRefresh = true)
@@ -1104,9 +1104,15 @@ namespace MacacaGames.ViewSystem.VisualEditor
         }
 
         [UnityEditor.Callbacks.OnOpenAsset(0)]
+#if UNITY_6000_7_OR_NEWER
+        public static bool OnOpenAsset(EntityId entityId, int line)
+        {
+            var asset = EditorUtility.EntityIdToObject(entityId) as ViewSystemSaveData;
+#else
         public static bool OnOpenAsset(int instanceID, int line)
         {
             var asset = EditorUtility.InstanceIDToObject(instanceID) as ViewSystemSaveData;
+#endif
             if (asset == null)
                 return false;
 

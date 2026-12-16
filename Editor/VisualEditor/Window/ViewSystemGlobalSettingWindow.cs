@@ -109,6 +109,17 @@ namespace MacacaGames.ViewSystem.VisualEditor
                 //SafePadding
                 GUILayout.Label("Global Safe Padding", new GUIStyle("TE toolbarbutton"), GUILayout.Height(EditorGUIUtility.singleLineHeight));
 
+                if (GUILayout.Button("Enable all four safe edges"))
+                {
+                    Undo.RecordObject(saveData, "Enable all safe edges");
+                    var edges = saveData.globalSetting.edgeValues;
+                    edges.left = edges.bottom = edges.top = edges.right = SafePadding.EdgeEvaluationMode.On;
+                    edges.influence = edges.influenceLeft = edges.influenceBottom =
+                        edges.influenceTop = edges.influenceRight = 1f;
+                    EditorUtility.SetDirty(saveData);
+                    if (ViewSystemVisualEditor.Instance.EditMode)
+                        ViewSystemVisualEditor.ApplySafeArea(edges, saveData.globalSetting.flipPadding);
+                }
                 var contents = new string[] { "Off", "On", };
                 using (var change = new EditorGUI.ChangeCheckScope())
                 {
@@ -144,7 +155,7 @@ namespace MacacaGames.ViewSystem.VisualEditor
                     if (change.changed && ViewSystemVisualEditor.Instance.EditMode)
                     {
                         Undo.RecordObject(saveData, "ViewSystem_Inspector");
-                        ViewSystemVisualEditor.ApplySafeArea(saveData.globalSetting.edgeValues);
+                        ViewSystemVisualEditor.ApplySafeArea(saveData.globalSetting.edgeValues, saveData.globalSetting.flipPadding);
                     }
                 }
                 GUILayout.Space(20);
@@ -173,6 +184,22 @@ namespace MacacaGames.ViewSystem.VisualEditor
                             }
                         }
                     }
+                }
+                var windowSettings = saveData.globalSetting;
+                var names = windowSettings.userBreakPoints.Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+                int selected = names.IndexOf(windowSettings.windowBreakPoint) + 1;
+                names.Insert(0, "Off");
+                EditorGUI.BeginChangeCheck();
+                selected = EditorGUILayout.Popup("Window Break Point", selected, names.ToArray());
+                float aspect = windowSettings.windowMinAspect;
+                if (selected > 0)
+                    aspect = Mathf.Max(0.01f, EditorGUILayout.FloatField("Min Width / Height", aspect));
+                if (EditorGUI.EndChangeCheck())
+                {
+                    Undo.RecordObject(saveData, "Change window break point");
+                    windowSettings.windowBreakPoint = selected == 0 ? "" : names[selected];
+                    windowSettings.windowMinAspect = aspect;
+                    EditorUtility.SetDirty(saveData);
                 }
                 GUILayout.Space(20);
 

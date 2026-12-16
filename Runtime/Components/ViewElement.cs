@@ -1,3 +1,8 @@
+#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -43,7 +48,7 @@ namespace MacacaGames.ViewSystem
         public static ViewElementRuntimePool runtimePool;
         public static ViewElementPool viewElementPool;
         [NonSerialized]
-        public int PoolKey;
+        public ObjectId PoolKey;
         public bool IsUnique = false;
         ViewElementLifetimeScope lifetime;
         bool permanentDestroyPrepared;
@@ -478,7 +483,7 @@ namespace MacacaGames.ViewSystem
                 else
                 {
                     //如果目前的 parent 跟目標的 parent 是同一個人 那就什麼事都不錯
-                    if ((rectTransformData == null || !string.IsNullOrEmpty(rectTransformData.parentPath)) && parent.GetInstanceID() == rectTransform.parent.GetInstanceID())
+                    if ((rectTransformData == null || !string.IsNullOrEmpty(rectTransformData.parentPath)) && parent == rectTransform.parent)
                     {
                         //ViewSystemLog.LogWarning("Due to already set the same parent with target parent, ignore " +  name);
                         if (reshowIfSamePage)

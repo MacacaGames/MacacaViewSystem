@@ -9,6 +9,11 @@ namespace MacacaGames.ViewSystem
 {
     public class ViewSystemUtilitys
     {
+#if UNITY_6000_7_OR_NEWER
+        public static UnityEngine.EntityId GetObjectId(UnityEngine.Object obj) => obj.GetEntityId();
+#else
+        public static int GetObjectId(UnityEngine.Object obj) => obj.GetInstanceID();
+#endif
 
         [Serializable]
         public class OverlayPageStatus
@@ -279,8 +284,10 @@ namespace MacacaGames.ViewSystem
             UnityEngine.UI.GraphicRaycaster raycaster; SafePadding safePadding;
             if (Application.isPlaying)
             {
-                if (runtimeRectTransformCache.TryGetValue(name, out wrapper))
+                if (runtimeRectTransformCache.TryGetValue(name, out wrapper) && wrapper.rectTransform != null)
                 {
+                    if (wrapper.rectTransform.parent != canvasRoot)
+                        wrapper.rectTransform.SetParent(canvasRoot, false);
                     wrapper.canvas.overrideSorting = true;
                     wrapper.canvas.sortingOrder = sortingOrder;
                     return wrapper;
@@ -314,11 +321,7 @@ namespace MacacaGames.ViewSystem
 
             if (Application.isPlaying)
             {
-                if (!runtimeRectTransformCache.ContainsKey(name))
-                {
-
-                    runtimeRectTransformCache.Add(name, wrapper);
-                }
+                runtimeRectTransformCache[name] = wrapper;
             }
             return wrapper;
         }

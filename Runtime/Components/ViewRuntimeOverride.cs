@@ -1,3 +1,8 @@
+#if UNITY_6000_7_OR_NEWER
+using ObjectId = UnityEngine.EntityId;
+#else
+using ObjectId = System.Int32;
+#endif
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -41,7 +46,7 @@ namespace MacacaGames.ViewSystem
                 SetPropertyValue(result.Component, item.targetPropertyName, item.navigation);
             }
         }
-        Dictionary<int, UnityEngine.UI.Navigation.Mode> lastNavigationDatas = new Dictionary<int, Navigation.Mode>();
+        Dictionary<ObjectId, UnityEngine.UI.Navigation.Mode> lastNavigationDatas = new Dictionary<ObjectId, Navigation.Mode>();
         internal void DisableNavigation()
         {
             lastNavigationDatas.Clear();
@@ -49,7 +54,7 @@ namespace MacacaGames.ViewSystem
             foreach (var item in selectables)
             {
                 var nav = item.navigation;
-                lastNavigationDatas.Add(item.GetInstanceID(), nav.mode);
+                lastNavigationDatas.Add(ViewSystemUtilitys.GetObjectId(item), nav.mode);
                 nav.mode = UnityEngine.UI.Navigation.Mode.None;
                 item.navigation = nav;
             }
@@ -60,7 +65,7 @@ namespace MacacaGames.ViewSystem
             var selectables = GetComponentsInChildren<Selectable>();
             foreach (var item in selectables)
             {
-                if (lastNavigationDatas.TryGetValue(item.GetInstanceID(), out Navigation.Mode mode))
+                if (lastNavigationDatas.TryGetValue(ViewSystemUtilitys.GetObjectId(item), out Navigation.Mode mode))
                 {
                     var nav = item.navigation;
                     nav.mode = mode;
@@ -415,7 +420,7 @@ namespace MacacaGames.ViewSystem
 
         [SerializeField]
         List<string> currentModifiedField = new List<string>();
-        [SerializeField]
+        [System.NonSerialized]
         Dictionary<string, PrefabDefaultField> prefabDefaultFields = new Dictionary<string, PrefabDefaultField>();
         struct PrefabDefaultField
         {
